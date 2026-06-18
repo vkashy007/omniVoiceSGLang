@@ -1,0 +1,6 @@
+omnivoice
+fastapi>=0.115
+uvicorn[standard]
+python-multipart
+soundfile
+numpy

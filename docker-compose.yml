@@ -1,0 +1,64 @@
+services:
+
+  # ── SGLang-Omni inference backend ─────────────────────────────────────────
+  sglang-omni:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: moss-tts-sglang:latest
+    container_name: moss-sglang-omni
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=0
+      - CUDA_VISIBLE_DEVICES=0
+    volumes:
+      # Model weights cache — persists across rebuilds
+      - hf_cache:/root/.cache/huggingface
+      # Shared voice WAV files — written by proxy, read by sgl-omni
+      - ./voices:/voices:ro
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s    # model download + load can take ~2 min on first run
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ── FastAPI voice-management proxy ────────────────────────────────────────
+  proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile.proxy
+    image: moss-tts-proxy:latest
+    container_name: moss-proxy
+    restart: unless-stopped
+    depends_on:
+      sglang-omni:
+        condition: service_healthy
+    environment:
+      - SGLANG_URL=http://sglang-omni:8000
+      - VOICES_DIR=/voices
+      - PORT=8095
+    volumes:
+      # Same voice directory — proxy writes here, sgl-omni reads from here
+      - ./voices:/voices
+    ports:
+      - "8095:8095"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8095/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  hf_cache:
+    driver: local
