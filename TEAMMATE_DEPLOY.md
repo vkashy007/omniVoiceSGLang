@@ -197,6 +197,35 @@ If `backend_healthy` is `false`, sgl-omni is still loading — wait another minu
 
 ---
 
+## Step 10b — Full smoke test (after registering voices)
+
+Once you've registered at least one voice (Step 11), run the smoke test to verify the whole
+stack end-to-end — health, voice list, English TTS, and Hindi TTS:
+
+```bash
+# From your laptop (just needs curl — no Python needed)
+bash scripts/smoke_test.sh http://<YOUR-IP>:8095 Narrator
+
+# Or from the server itself
+bash scripts/smoke_test.sh http://localhost:8095 Narrator
+```
+
+Expected output:
+```
+MOSS-TTS smoke test → http://<IP>:8095
+────────────────────────────────────────────
+✓ healthy  {"status":"ok","backend_healthy":true,"voices":1}
+✓ 1 voice(s) registered
+✓ got 12800 bytes of Opus audio → /tmp/moss_smoke_test.ogg
+✓ got 11200 bytes → /tmp/moss_smoke_test_hindi.ogg
+────────────────────────────────────────────
+All tests passed. Server is ready.
+```
+
+The test saves two `.ogg` files locally — open them to verify audio quality.
+
+---
+
 ## Step 11 — Upload voice WAV files
 
 Each "voice" is a 3–10 second reference audio clip. The server learns from it and clones
@@ -281,6 +310,9 @@ python3 scripts/bench_concurrent.py --users 5 --voice Narrator --url http://loca
 # 8 simultaneous users (expected peak quality point)
 python3 scripts/bench_concurrent.py --users 8 --voice Narrator --url http://localhost:8095
 ```
+
+> **Tip:** Run the smoke test first (`scripts/smoke_test.sh`) to confirm the server is healthy
+> before starting a load test.
 
 Expected results on L4:
 ```
